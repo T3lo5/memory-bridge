@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<title>memory-bridge</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg2: #11161e;
+    --panel: #161b22;
+    --panel2: #1c2430;
+    --line: #26303d;
+    --fg: #e6edf3;
+    --dim: #8b949e;
+    --acc: #4cc2ff;
+    --ok: #3fb950;
+    --warn: #d29922;
+    --err: #f85149;
+    --radius: 10px;
+    --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: radial-gradient(1200px 600px at 20% -10%, #16202c 0%, var(--bg) 55%) fixed;
+    color: var(--fg);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif;
+    display: flex;
+    flex-direction: column;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 11px;
+    cursor: pointer;
+    transition: border-color .12s, background .12s, transform .06s;
+  }
+  button:hover { border-color: #3b4a5e; background: #232d3b; }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: #12384d; border-color: #1f6f96; color: #bfeaff; }
+  button.primary:hover { background: #164a66; border-color: var(--acc); }
+  button.danger:hover { border-color: var(--err); color: #ffb3ae; }
+  input, select, textarea {
+    background: var(--bg2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 10px;
+    outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--acc); box-shadow: 0 0 0 3px #4cc2ff22; }
+  textarea { resize: vertical; min-height: 120px; font-family: var(--mono); font-size: 13px; }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--line);
+    background: #0d1117cc;
+    backdrop-filter: blur(8px);
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    flex-wrap: wrap;
+  }
+  .brand { font-weight: 650; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 8px; }
+  .brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--err); box-shadow: 0 0 10px var(--err); }
+  .brand .dot.on { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+  .brand .ver { font: 11px var(--mono); color: var(--dim); }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    font: 11px var(--mono);
+    padding: 2px 8px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+  .chip b { color: var(--fg); font-weight: 600; }
+  .chip.bad { border-color: #6b2a26; color: #ffb3ae; }
+  .spacer { flex: 1; }
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+    align-items: center;
+    position: sticky;
+    top: 57px;
+    background: #0d1117e6;
+    backdrop-filter: blur(8px);
+    z-index: 4;
+  }
+  .toolbar #q { flex: 1 1 260px; min-width: 180px; }
+  main { flex: 1; padding: 14px 18px 40px; max-width: 1180px; width: 100%; margin: 0 auto; }
+  .meta { font: 12px var(--mono); color: var(--dim); margin-bottom: 10px; display: flex; gap: 10px; flex-wrap: wrap; }
+  ul.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  li.card {
+    background: linear-gradient(180deg, var(--panel) 0%, #131820 100%);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    transition: border-color .12s;
+  }
+  li.card:hover { border-color: #35455a; }
+  li.card.stale { border-left: 3px solid var(--warn); }
+  li.card.missing { border-left: 3px solid var(--err); }
+  .row1 { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .id { font: 12px var(--mono); color: var(--dim); }
+  .badge {
+    font: 10.5px var(--mono);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    padding: 1px 7px;
+    border-radius: 5px;
+    border: 1px solid var(--line);
+    color: var(--dim);
+  }
+  .badge.global { border-color: #2d4b6b; color: #8ecbff; background: #12283a; }
+  .badge.project { border-color: #3a4a2d; color: #b7e08a; background: #1b2413; }
+  .badge.session { border-color: #4b3a6b; color: #d3b3ff; background: #241a33; }
+  .badge.agent { border-color: #6b3a4b; color: #ffb3c7; background: #331a24; }
+  .badge.warn { border-color: #6b532a; color: #ffd88a; background: #332a13; }
+  .badge.err { border-color: #6b2a26; color: #ffb3ae; background: #33130f; }
+  .key { font: 12px var(--mono); color: #9ecbff; overflow-wrap: anywhere; }
+  .grow { flex: 1; }
+  .actions { display: flex; gap: 5px; opacity: .55; transition: opacity .12s; }
+  li.card:hover .actions, li.card:focus-within .actions { opacity: 1; }
+  .actions button { padding: 3px 8px; font-size: 12px; }
+  .content { margin: 7px 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .row3 { display: flex; gap: 12px; flex-wrap: wrap; font: 11px var(--mono); color: var(--dim); }
+  .empty { text-align: center; color: var(--dim); padding: 48px 0; font: 13px var(--mono); }
+  .pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin-top: 16px; font: 12px var(--mono); color: var(--dim); }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: #060a0fd0;
+    backdrop-filter: blur(3px);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 6vh 16px 24px;
+    z-index: 20;
+    overflow: auto;
+  }
+  .overlay[hidden] { display: none; }
+  .sheet {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 24px 80px #000a;
+    width: 100%;
+    max-width: 680px;
+    padding: 18px;
+  }
+  .sheet h2 { margin: 0 0 4px; font-size: 16px; }
+  .sheet p.hint { margin: 0 0 14px; color: var(--dim); font-size: 12.5px; }
+  .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+  .field label { font: 11px var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--dim); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .sheet footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .sheet footer .left { margin-right: auto; display: flex; gap: 8px; }
+  pre.digest {
+    background: var(--bg2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+    font: 12px/1.55 var(--mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 46vh;
+    overflow: auto;
+    margin: 0 0 12px;
+  }
+  .toast {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translate(-50%, 20px);
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 16px;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s, transform .18s;
+    z-index: 40;
+    max-width: 90vw;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.err { border-color: var(--err); color: #ffb3ae; }
+  .toast.ok { border-color: #2d6b3d; color: #b7f0c4; }
+  @media (max-width: 640px) {
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+    .toolbar { top: 0; position: static; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><span class="dot" id="dot"></span> memory-bridge <span class="ver" id="ver"></span></div>
+  <div class="badges" id="badges"></div>
+  <div class="spacer"></div>
+  <button id="btnDigest">Digest</button>
+  <button id="btnExport">Exportar</button>
+  <button id="btnImport">Importar</button>
+  <button id="btnNew" class="primary">+ Nova</button>
+  <button id="btnLogout" title="Esquecer o token deste navegador">sair</button>
+</header>
+
+<div class="toolbar">
+  <input id="q" type="search" placeholder="buscar (FTS5: várias palavras = AND)…" autocomplete="off">
+  <select id="scope" title="escopo">
+    <option value="all">escopo: todos</option>
+    <option value="global">global</option>
+    <option value="project">projeto atual</option>
+    <option value="session">session</option>
+    <option value="agent">agent</option>
+  </select>
+  <select id="type" title="tipo"><option value="">tipo: todos</option></select>
+  <select id="project" title="projeto"><option value="">projeto: atual</option></select>
+  <button id="btnSearch">Buscar</button>
+</div>
+
+<main>
+  <div class="meta" id="meta"></div>
+  <ul class="list" id="list"></ul>
+  <div class="empty" id="empty" hidden>nenhuma memória encontrada</div>
+  <div class="pager">
+    <button id="prev">‹ anterior</button>
+    <span id="page"></span>
+    <button id="next">próxima ›</button>
+  </div>
+</main>
+
+<div class="overlay" id="gate">
+  <div class="sheet" style="max-width:440px">
+    <h2>Conectar</h2>
+    <p class="hint">Informe o <code>MEMORY_TOKEN</code> (o mesmo do <code>.env</code>). Ele fica só no <code>localStorage</code> deste navegador.</p>
+    <div class="field">
+      <label for="token">token</label>
+      <input id="token" type="password" placeholder="Bearer token" autocomplete="off" spellcheck="false">
+    </div>
+    <footer><button id="btnConnect" class="primary">Entrar</button></footer>
+  </div>
+</div>
+
+<div class="overlay" id="editor" hidden>
+  <div class="sheet">
+    <h2 id="editorTitle">Nova memória</h2>
+    <p class="hint" id="editorHint">Uma linha por fato. Segredos são redigidos automaticamente antes de gravar.</p>
+    <div class="field">
+      <label for="fContent">conteúdo</label>
+      <textarea id="fContent" rows="5" placeholder="ex.: Prefere pnpm (nunca npm/yarn)"></textarea>
+    </div>
+    <div class="grid2">
+      <div class="field"><label for="fKey">chave</label><input id="fKey" placeholder="os:package-manager" spellcheck="false"></div>
+      <div class="field"><label for="fType">tipo</label><input id="fType" placeholder="fact" list="typeList" spellcheck="false"><datalist id="typeList"></datalist></div>
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label for="fScope">escopo</label>
+        <select id="fScope">
+          <option value="global">global</option>
+          <option value="project">project</option>
+          <option value="session">session</option>
+          <option value="agent">agent</option>
+        </select>
+      </div>
+      <div class="field"><label for="fProject">projeto (path)</label><input id="fProject" placeholder="deixe vazio = projeto atual" spellcheck="false"></div>
+    </div>
+    <div class="field"><label for="fFiles">arquivos ancorados (vírgula)</label><input id="fFiles" placeholder="src/server.mjs, package.json" spellcheck="false"></div>
+    <footer>
+      <div class="left">
+        <button id="btnVerify" hidden>Re-confirmar</button>
+        <button id="btnDelete" class="danger" hidden>Apagar</button>
+      </div>
+      <button id="btnCancel">Cancelar</button>
+      <button id="btnSave" class="primary">Salvar</button>
+    </footer>
+  </div>
+</div>
+
+<div class="overlay" id="digestPanel" hidden>
+  <div class="sheet">
+    <h2>Digest</h2>
+    <p class="hint">É exatamente o que um agente recebe no início da sessão: global + projeto atual, com orçamento de tokens.</p>
+    <div class="field" style="max-width:200px">
+      <label for="budget">orçamento (tokens)</label>
+      <input id="budget" type="number" min="80" max="4000" step="40" value="400">
+    </div>
+    <pre class="digest" id="digestOut">—</pre>
+    <footer>
+      <button id="btnDigestCopy">Copiar</button>
+      <button id="btnDigestClose">Fechar</button>
+    </footer>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input id="importFile" type="file" accept=".json,.jsonl,application/json" hidden>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = 'memory-bridge.token';
+
+  var state = {
+    q: '', scope: 'all', type: '', project: '',
+    limit: 25, offset: 0, total: 0, items: [],
+    editing: null, digest: ''
+  };
+
+  function token() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+  function setToken(value) {
+    try { if (value) localStorage.setItem(KEY, value); else localStorage.removeItem(KEY); } catch (e) {}
+  }
+
+  function toast(message, kind) {
+    var box = $('toast');
+    box.textContent = message;
+    box.className = 'toast show ' + (kind || 'ok');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { box.className = 'toast'; }, 3600);
+  }
+
+  function api(path, options) {
+    options = options || {};
+    var headers = Object.assign({}, options.headers || {});
+    if (token()) headers.Authorization = 'Bearer ' + token();
+    if (options.body) headers['Content-Type'] = 'application/json';
+    return fetch(path, Object.assign({}, options, { headers: headers })).then(function (res) {
+      if (res.status === 401) { openGate(); throw new Error('token inválido ou ausente'); }
+      return res.text().then(function (text) {
+        var data = null;
+        if (text) { try { data = JSON.parse(text); } catch (e) { data = { error: text }; } }
+        if (!res.ok) throw new Error((data && (data.error || data.message)) || res.statusText);
+        return data;
+      });
+    });
+  }
+
+  function openGate() { $('gate').hidden = false; $('dot').className = 'dot'; $('token').focus(); }
+  function closeGate() { $('gate').hidden = true; $('dot').className = 'dot on'; }
+
+  function ago(seconds) {
+    if (!seconds) return '—';
+    var diff = Math.floor(Date.now() / 1000) - seconds;
+    if (diff < 60) return 'agora';
+    if (diff < 3600) return Math.floor(diff / 60) + ' min';
+    if (diff < 86400) return Math.floor(diff / 3600) + ' h';
+    if (diff < 2592000) return Math.floor(diff / 86400) + ' d';
+    return new Date(seconds * 1000).toLocaleDateString();
+  }
+  function fullDate(seconds) { return seconds ? new Date(seconds * 1000).toLocaleString() : '—'; }
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function renderBadges(stats) {
+    $('ver').textContent = 'v' + (stats.version || '');
+    var badges = $('badges');
+    badges.textContent = '';
+    var total = stats.total || 0;
+    badges.appendChild(el('span', 'chip')).innerHTML = 'total <b>' + total + '</b>';
+    Object.keys(stats.byScope || {}).sort().forEach(function (scope) {
+      var chip = el('span', 'chip');
+      chip.innerHTML = scope + ' <b>' + stats.byScope[scope] + '</b>';
+      badges.appendChild(chip);
+    });
+    var fts = el('span', 'chip' + (stats.fts ? '' : ' bad'));
+    fts.innerHTML = 'fts ' + (stats.fts ? '<b>on</b>' : '<b>off</b>');
+    if (stats.ftsError) fts.title = stats.ftsError;
+    badges.appendChild(fts);
+  }
+
+  function fillSelect(id, values, labeler, keep) {
+    var select = $(id);
+    var first = select.querySelector('option');
+    select.textContent = '';
+    if (first) select.appendChild(first);
+    values.forEach(function (value) {
+      var option = el('option', null, labeler(value));
+      option.value = value.id != null ? value.id : value.type;
+      select.appendChild(option);
+    });
+    select.value = keep || '';
+  }
+
+  function refresh() {
+    return api('/api/stats').then(function (stats) {
+      renderBadges(stats);
+      fillSelect('type', stats.types || [], function (item) { return item.type + ' (' + item.count + ')'; }, state.type);
+      fillSelect('project', stats.projects || [], function (item) { return item.label + ' (' + item.count + ')'; }, state.project);
+      $('typeList').textContent = '';
+      (stats.types || []).forEach(function (item) {
+        var option = el('option');
+        option.value = item.type;
+        $('typeList').appendChild(option);
+      });
+      return load();
+    }).catch(function (error) {
+      if (String(error.message).indexOf('token') === -1) toast(error.message, 'err');
+    });
+  }
+
+  function load() {
+    var params = new URLSearchParams();
+    params.set('limit', String(state.limit));
+    params.set('offset', String(state.offset));
+    if (state.q) params.set('q', state.q);
+    if (state.scope) params.set('scope', state.scope);
+    if (state.type) params.set('type', state.type);
+    if (state.project) params.set('project', state.project);
+    return api('/api/memories?' + params.toString()).then(function (data) {
+      state.total = data.total || 0;
+      // Depois de apagar na última página o offset pode passar do total.
+      if (state.offset > 0 && state.offset >= state.total) {
+        state.offset = Math.max(0, Math.floor((state.total - 1) / state.limit) * state.limit);
+        return load();
+      }
+      state.items = data.items || [];
+      renderList();
+    }).catch(function (error) {
+      if (String(error.message).indexOf('token') === -1) toast(error.message, 'err');
+    });
+  }
+
+  function renderList() {
+    var list = $('list');
+    list.textContent = '';
+    var start = state.total ? state.offset + 1 : 0;
+    var end = Math.min(state.offset + state.limit, state.total);
+    $('page').textContent = start + '–' + end + ' de ' + state.total;
+    $('prev').disabled = state.offset <= 0;
+    $('next').disabled = state.offset + state.limit >= state.total;
+    $('empty').hidden = state.items.length > 0;
+    $('meta').textContent = '';
+    if (state.q) $('meta').appendChild(el('span', null, 'busca: "' + state.q + '"'));
+    $('meta').appendChild(el('span', null, 'ordem: atualização desc'));
+
+    state.items.forEach(function (item) {
+      var card = el('li', 'card' + (item.stale === 2 ? ' missing' : item.stale === 1 ? ' stale' : ''));
+      card.dataset.id = String(item.id);
+
+      var row1 = el('div', 'row1');
+      row1.appendChild(el('span', 'id', '#' + item.id));
+      row1.appendChild(el('span', 'badge ' + item.scope, item.scope));
+      row1.appendChild(el('span', 'badge', item.type));
+      if (item.stale === 1) row1.appendChild(el('span', 'badge warn', '?stale'));
+      if (item.stale === 2) row1.appendChild(el('span', 'badge err', '?missing'));
+      if (item.pins) row1.appendChild(el('span', 'badge warn', 'pin ' + item.pins));
+      row1.appendChild(el('span', 'key', item.key || '(sem chave)'));
+      row1.appendChild(el('span', 'grow'));
+
+      var actions = el('div', 'actions');
+      [['edit', 'editar'], ['verify', 'verificar'], ['copy', 'copiar'], ['del', 'apagar']].forEach(function (pair) {
+        var button = el('button', pair[0] === 'del' ? 'danger' : '', pair[1]);
+        button.dataset.act = pair[0];
+        actions.appendChild(button);
+      });
+      row1.appendChild(actions);
+      card.appendChild(row1);
+      card.appendChild(el('p', 'content', item.content));
+
+      var row3 = el('div', 'row3');
+      var updated = el('span', null, 'atualizado ' + ago(item.updatedAt));
+      updated.title = fullDate(item.updatedAt);
+      row3.appendChild(updated);
+      row3.appendChild(el('span', null, 'usos ' + item.uses));
+      if (item.files && item.files.length) row3.appendChild(el('span', null, 'arquivos: ' + item.files.join(', ')));
+      if (item.projectLabel) row3.appendChild(el('span', null, 'projeto: ' + item.projectLabel));
+      card.appendChild(row3);
+
+      list.appendChild(card);
+    });
+  }
+
+  function openEditor(item) {
+    state.editing = item || null;
+    $('editorTitle').textContent = item ? 'Memória #' + item.id : 'Nova memória';
+    $('editorHint').textContent = item
+      ? 'Editando #' + item.id + ' — criada em ' + fullDate(item.createdAt) + '.'
+      : 'Uma linha por fato. Segredos são redigidos automaticamente antes de gravar.';
+    $('fContent').value = item ? item.content : '';
+    $('fKey').value = item ? item.key : '';
+    $('fType').value = item ? item.type : 'fact';
+    $('fScope').value = item ? item.scope : 'global';
+    $('fProject').value = item && item.projectLabel ? item.projectLabel : '';
+    $('fFiles').value = item && item.files ? item.files.join(', ') : '';
+    $('btnVerify').hidden = !item;
+    $('btnDelete').hidden = !item;
+    $('fProject').disabled = $('fScope').value === 'global';
+    $('editor').hidden = false;
+    $('fContent').focus();
+  }
+
+  function closeEditor() { $('editor').hidden = true; state.editing = null; }
+
+  function payload() {
+    var files = $('fFiles').value.split(',')
+      .map(function (part) { return part.trim(); })
+      .filter(Boolean);
+    return {
+      content: $('fContent').value,
+      key: $('fKey').value.trim(),
+      type: $('fType').value.trim() || 'fact',
+      scope: $('fScope').value,
+      project: $('fProject').value.trim(),
+      files: files
+    };
+  }
+
+  function save() {
+    var body = payload();
+    if (!body.content.trim()) { toast('conteúdo vazio', 'err'); return; }
+    var request = state.editing
+      ? api('/api/memories/' + state.editing.id, { method: 'PATCH', body: JSON.stringify(body) })
+      : api('/api/memories', { method: 'POST', body: JSON.stringify(Object.assign({ source: 'ui' }, body)) });
+    request.then(function (result) {
+      toast('salvo #' + (result.id || ''), 'ok');
+      closeEditor();
+      refresh();
+    }).catch(function (error) { toast(error.message, 'err'); });
+  }
+
+  function verify() {
+    if (!state.editing) return;
+    api('/api/memories/' + state.editing.id + '/verify', { method: 'POST' })
+      .then(function () { toast('re-confirmada #' + state.editing.id, 'ok'); closeEditor(); refresh(); })
+      .catch(function (error) { toast(error.message, 'err'); });
+  }
+
+  function remove() {
+    if (!state.editing) return;
+    if (!confirm('Apagar (soft-delete) a memória #' + state.editing.id + '?')) return;
+    api('/api/memories/' + state.editing.id, { method: 'DELETE' })
+      .then(function () { toast('apagada #' + state.editing.id, 'ok'); closeEditor(); refresh(); })
+      .catch(function (error) { toast(error.message, 'err'); });
+  }
+
+  function copy(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast('copiado', 'ok'); });
+      return;
+    }
+    var area = document.createElement('textarea');
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand('copy');
+    document.body.removeChild(area);
+    toast('copiado', 'ok');
+  }
+
+  function openDigest() {
+    $('digestPanel').hidden = false;
+    loadDigest();
+  }
+  function loadDigest() {
+    var budget = Number($('budget').value) || 400;
+    api('/api/digest?budget=' + budget).then(function (data) {
+      state.digest = data.text || '';
+      $('digestOut').textContent = state.digest || '—';
+      toast('digest: ' + data.tokens + ' tokens, ' + data.total + ' memórias', 'ok');
+    }).catch(function (error) { toast(error.message, 'err'); });
+  }
+
+  function exportAll() {
+    api('/api/export').then(function (data) {
+      var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = 'memory-bridge-export.json';
+      link.click();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      toast('exportado: ' + (data.memories || []).length + ' registros', 'ok');
+    }).catch(function (error) { toast(error.message, 'err'); });
+  }
+
+  function importFile(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var parsed;
+      try { parsed = JSON.parse(String(reader.result)); }
+      catch (error) { toast('JSON inválido', 'err'); return; }
+      var records = Array.isArray(parsed) ? parsed : parsed.memories || parsed.items || [];
+      api('/api/import', { method: 'POST', body: JSON.stringify({ memories: records }) })
+        .then(function (result) {
+          toast('importado: +' + result.created + ' ~' + result.updated + ' =' + result.skipped, 'ok');
+          refresh();
+        })
+        .catch(function (error) { toast(error.message, 'err'); });
+    };
+    reader.readAsText(file);
+  }
+
+  function bind() {
+    $('btnConnect').addEventListener('click', function () {
+      var value = $('token').value.trim();
+      if (!value) { toast('informe o token', 'err'); return; }
+      setToken(value);
+      closeGate();
+      refresh();
+    });
+    $('token').addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') $('btnConnect').click();
+    });
+    $('btnLogout').addEventListener('click', function () {
+      setToken('');
+      state.items = [];
+      renderList();
+      openGate();
+    });
+
+    $('btnSearch').addEventListener('click', function () {
+      state.q = $('q').value.trim();
+      state.offset = 0;
+      load();
+    });
+    $('q').addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') $('btnSearch').click();
+    });
+    $('scope').addEventListener('change', function () { state.scope = this.value; state.offset = 0; load(); });
+    $('type').addEventListener('change', function () { state.type = this.value; state.offset = 0; load(); });
+    $('project').addEventListener('change', function () { state.project = this.value; state.offset = 0; load(); });
+    $('prev').addEventListener('click', function () {
+      state.offset = Math.max(0, state.offset - state.limit);
+      load();
+    });
+    $('next').addEventListener('click', function () {
+      state.offset += state.limit;
+      load();
+    });
+
+    $('list').addEventListener('click', function (event) {
+      var button = event.target.closest('button[data-act]');
+      if (!button) return;
+      var id = Number(button.closest('li.card').dataset.id);
+      var item = state.items.filter(function (entry) { return entry.id === id; })[0];
+      if (!item) return;
+      var act = button.dataset.act;
+      if (act === 'edit') openEditor(item);
+      else if (act === 'copy') copy(item.content);
+      else if (act === 'verify') {
+        api('/api/memories/' + id + '/verify', { method: 'POST' })
+          .then(function () { toast('re-confirmada #' + id, 'ok'); refresh(); })
+          .catch(function (error) { toast(error.message, 'err'); });
+      } else if (act === 'del') {
+        if (!confirm('Apagar (soft-delete) a memória #' + id + '?')) return;
+        api('/api/memories/' + id, { method: 'DELETE' })
+          .then(function () { toast('apagada #' + id, 'ok'); refresh(); })
+          .catch(function (error) { toast(error.message, 'err'); });
+      }
+    });
+
+    $('btnNew').addEventListener('click', function () { openEditor(null); });
+    $('btnSave').addEventListener('click', save);
+    $('btnCancel').addEventListener('click', closeEditor);
+    $('btnVerify').addEventListener('click', verify);
+    $('btnDelete').addEventListener('click', remove);
+    $('fScope').addEventListener('change', function () {
+      $('fProject').disabled = this.value === 'global';
+      if (this.value === 'global') $('fProject').value = '';
+    });
+
+    $('btnDigest').addEventListener('click', openDigest);
+    $('btnDigestClose').addEventListener('click', function () { $('digestPanel').hidden = true; });
+    $('btnDigestCopy').addEventListener('click', function () { copy(state.digest || ''); });
+    $('budget').addEventListener('change', loadDigest);
+
+    $('btnExport').addEventListener('click', exportAll);
+    $('btnImport').addEventListener('click', function () { $('importFile').click(); });
+    $('importFile').addEventListener('change', function () {
+      if (this.files && this.files[0]) importFile(this.files[0]);
+      this.value = '';
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        if (!$('editor').hidden) closeEditor();
+        else if (!$('digestPanel').hidden) $('digestPanel').hidden = true;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key === 'k') {
+        event.preventDefault();
+        $('q').focus();
+      }
+    });
+  }
+
+  function boot() {
+    bind();
+    if (!token()) { openGate(); return; }
+    closeGate();
+    refresh();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

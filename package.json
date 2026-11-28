@@ -1,0 +1,22 @@
+{
+  "name": "memory-bridge",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Servidor MCP de memória compartilhada: SQLite + FTS5, Streamable HTTP, sem dependências externas.",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "import": "node scripts/import-memory7.mjs",
+    "verify": "node scripts/verify.mjs",
+    "exec": "node src/exec-agent.mjs",
+    "test": "node test/smoke.mjs && node test/rules.mjs",
+    "test:rules": "node test/rules.mjs",
+    "test:exec": "node test/exec-policy.mjs",
+    "rules": "node scripts/install-rules.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

@@ -1,0 +1,16 @@
+[Unit]
+Description=Memory Bridge exec agent (shell seguro para agentes)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/andersonfranciscato/memory-bridge
+Environment=PATH=/home/andersonfranciscato/.nvm/versions/node/v24.19.0/bin:/usr/local/bin:/usr/bin:/bin
+Environment=EXEC_HOST=0.0.0.0
+Environment=EXEC_PORT=8791
+ExecStart=/home/andersonfranciscato/.nvm/versions/node/v24.19.0/bin/node /home/andersonfranciscato/memory-bridge/src/exec-agent.mjs
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

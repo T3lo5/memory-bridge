@@ -1,0 +1,30 @@
+# ambiente / segredos
+.env
+.env.*
+!.env.example
+
+# runtime do servidor
+data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+audit.jsonl
+
+# logs e node
+*.log
+node_modules/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# arquivos locais ancoráveis (não são código do projeto)
+workspace/
+
+# sistema operacional / editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/

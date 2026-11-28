@@ -1,0 +1,10 @@
+.git
+node_modules
+.env
+data/
+*.db
+*.db-*
+test/
+README.md
+config/
+AGENTS.snippet.md
